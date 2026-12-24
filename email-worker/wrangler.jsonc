@@ -1,0 +1,9 @@
+{
+  "name": "shoebox-email",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-01"
+  // Set these with `wrangler secret put <name>`, so your address stays out of the repo:
+  //   ADDRESS       the address you forward receipts to
+  //   SHOEBOX_URL   https://<your deployment>.convex.site
+  //   EMAIL_SECRET  the same value as EMAIL_SECRET on Convex
+}

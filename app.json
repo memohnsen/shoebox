@@ -1,0 +1,58 @@
+{
+  "expo": {
+    "name": "Shoebox",
+    "slug": "shoebox",
+    "version": "1.0.0",
+    "scheme": "shoebox",
+    "platforms": [
+      "ios"
+    ],
+    "orientation": "default",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "backgroundColor": "#E4E8F1",
+    "ios": {
+      "bundleIdentifier": "com.memohnsen.shoebox",
+      "supportsTablet": false,
+      "config": {
+        "usesNonExemptEncryption": false
+      }
+    },
+    "plugins": [
+      "expo-router",
+      "expo-status-bar",
+      "expo-secure-store",
+      "expo-image",
+      "expo-web-browser",
+      "@react-native-community/datetimepicker",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#E4E8F1",
+          "image": "./assets/icon.png",
+          "imageWidth": 120,
+          "dark": {
+            "backgroundColor": "#0E1533"
+          }
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "Shoebox uses the camera to photograph receipts.",
+          "photosPermission": "Shoebox opens the receipt photos you pick.",
+          "microphonePermission": false
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": true
+    },
+    "owner": "memohnsen",
+    "extra": {
+      "eas": {
+        "projectId": "a67fff97-4c7a-4dcb-81a2-c355ad06183a"
+      }
+    }
+  }
+}
