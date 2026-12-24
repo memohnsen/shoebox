@@ -1,13 +1,18 @@
 import { router, Stack } from "expo-router";
 import { useState } from "react";
-import { ScrollView, View } from "react-native";
+import { Pressable, ScrollView, View } from "react-native";
 import { api } from "../../../../convex/_generated/api";
 import { CopyStack } from "../../../components/CopyStack";
 import { MonthBars } from "../../../components/MonthBars";
-import { Empty, Loading, Rule, Sheet, T, useGutters, useWide } from "../../../components/ui";
-import { miles, money, today } from "../../../lib/format";
+import { Empty, Line, Loading, Rule, Sheet, T, useGutters, useWide } from "../../../components/ui";
+import { lastDay, miles, money, monthName, today } from "../../../lib/format";
 import { useOwnerQuery } from "../../../lib/session";
 import { useTheme } from "../../../lib/theme";
+
+type Show = { filter?: "" | "review" | "missing"; category?: string; from?: string; to?: string; label?: string };
+/** Opens the expenses behind a number. `at` makes each tap count, even on the same number twice. */
+const show = ({ filter = "", category = "", from = "", to = "", label = "" }: Show) =>
+  router.navigate({ pathname: "/expenses", params: { filter, category, from, to, label, at: String(Date.now()) } });
 
 export default function Overview() {
   const theme = useTheme();
@@ -15,7 +20,8 @@ export default function Overview() {
   const gutters = useGutters();
   const thisYear = Number(today().slice(0, 4));
   const [year, setYear] = useState(thisYear);
-  const s = useOwnerQuery(api.reports.summary, { from: `${year}-01-01`, to: `${year}-12-31` });
+  const range = { from: `${year}-01-01`, to: `${year}-12-31` };
+  const s = useOwnerQuery(api.reports.summary, range);
 
   return (
     <>
@@ -38,63 +44,72 @@ export default function Overview() {
           <View key={wide ? "wide" : "narrow"} style={{ flexDirection: wide ? "row" : "column", gap: 28, alignItems: wide ? "flex-start" : "stretch" }}>
             <View style={wide ? { flex: 1 } : undefined}>
               <CopyStack
-                canary={{
-                  label: s.needsReview === 1 ? "Expense to review" : "Expenses to review",
-                  value: String(s.needsReview),
-                  onPress: () => router.navigate({ pathname: "/expenses", params: { filter: "review" } }),
-                }}
-                pink={{
-                  label: `Mileage, ${miles(s.miles)}`,
-                  value: money(s.mileageDeduction),
-                  onPress: () => router.navigate("/mileage"),
-                }}
+                pink={{ label: `Mileage, ${miles(s.miles)}`, value: money(s.mileageDeduction), onPress: () => router.navigate("/mileage") }}
+                canary={
+                  s.needsReview > 0
+                    ? { label: s.needsReview === 1 ? "1 expense to review" : `${s.needsReview} expenses to review`, onPress: () => show({ filter: "review" }) }
+                    : undefined
+                }
               >
-                <View style={{ padding: 20, gap: 20 }}>
-                  <View>
-                    <T tone="faded">Spent in {year}</T>
-                    <T kind="figure" numberOfLines={1} adjustsFontSizeToFit>
-                      {money(s.spent)}
-                    </T>
-                    <T tone="faded">
-                      About {money(s.estimatedBusinessDeductions, true)} deductible, with business mileage
-                    </T>
-                  </View>
-                  <MonthBars key={year} year={year} months={s.byMonth} />
+                <View style={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 8 }}>
+                  <T kind="figure" numberOfLines={1} adjustsFontSizeToFit>
+                    {money(s.spent)}
+                  </T>
+                  <T tone="faded">
+                    Spent in {year}. About {money(s.estimatedBusinessDeductions, true)} is deductible, counting business mileage.
+                  </T>
                 </View>
-              </CopyStack>
-            </View>
-
-            <View style={[{ gap: 12 }, wide && { flex: 1 }]}>
-              <T kind="heading" accessibilityRole="header">
-                By category
-              </T>
-              <Sheet>
-                {s.byCategory.length === 0 && (
-                  <Empty title={`Nothing filed for ${year}`} detail="Forward a receipt by email, or ask your agent to add one." />
-                )}
+                {s.byCategory.length === 0 && <Empty title={`Nothing filed for ${year}`} detail="Forward a receipt by email, or ask your agent to add one." />}
                 {s.byCategory.map((c, i) => (
                   <View key={c.category}>
                     {i > 0 && <Rule />}
-                    <View style={{ flexDirection: "row", gap: 12, paddingHorizontal: 16, paddingVertical: 12, alignItems: "center" }}>
-                      <View style={{ flex: 1 }}>
-                        <T numberOfLines={1}>{c.category}</T>
-                        <T kind="small" tone="faded">
-                          {c.count === 1 ? "1 expense" : `${c.count} expenses`}
-                          {c.scheduleCLine ? `, Schedule C line ${c.scheduleCLine}` : ""}
-                        </T>
-                      </View>
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={`${c.category}, ${money(c.spent)}`}
+                      onPress={() => show({ category: c.category, label: `${c.category}, ${year}`, ...range })}
+                      style={({ pressed }) => ({
+                        flexDirection: "row",
+                        alignItems: "center",
+                        gap: 12,
+                        minHeight: 46,
+                        paddingHorizontal: 16,
+                        opacity: pressed ? 0.5 : 1,
+                      })}
+                    >
+                      <T numberOfLines={1} style={{ flex: 1 }}>
+                        {c.category}
+                      </T>
                       <T kind="amount">{money(c.spent)}</T>
-                    </View>
+                    </Pressable>
                   </View>
                 ))}
-              </Sheet>
-              {s.withoutReceipt75OrMore > 0 && (
-                <T kind="small" tone="faded">
-                  {s.withoutReceipt75OrMore === 1 ? "1 expense" : `${s.withoutReceipt75OrMore} expenses`} of $75 or more{" "}
-                  {s.withoutReceipt75OrMore === 1 ? "has" : "have"} no receipt. The IRS expects one.
-                </T>
-              )}
+              </CopyStack>
             </View>
+
+            {s.byCategory.length > 0 && (
+              <View style={[{ gap: 24 }, wide && { flex: 1 }]}>
+                <View style={{ gap: 8 }}>
+                  <T kind="heading" accessibilityRole="header">
+                    By month
+                  </T>
+                  <MonthBars
+                    year={year}
+                    months={s.byMonth}
+                    onPress={(month) => show({ from: `${month}-01`, to: lastDay(month), label: monthName(month) })}
+                  />
+                </View>
+                {s.withoutReceipt > 0 && (
+                  <Sheet>
+                    <Line
+                      label={s.withoutReceipt === 1 ? "1 expense has no receipt" : `${s.withoutReceipt} expenses have no receipt`}
+                      note={s.withoutReceipt75OrMore > 0 ? `${s.withoutReceipt75OrMore} at $75 or more, where the IRS expects one` : undefined}
+                      icon="chevron.right"
+                      onPress={() => show({ filter: "missing", label: String(year), ...range })}
+                    />
+                  </Sheet>
+                )}
+              </View>
+            )}
           </View>
         )}
       </ScrollView>

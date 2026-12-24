@@ -28,6 +28,27 @@ export const shortDate = (day: string) =>
     ...(day.slice(0, 4) !== today().slice(0, 4) && { year: "numeric" }),
   });
 
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+/** "2026-03" to "March", or "March 2025" when it is not this year. */
+export function monthName(month: string): string {
+  const [y, m] = month.split("-");
+  return y === today().slice(0, 4) ? MONTHS[Number(m) - 1] : `${MONTHS[Number(m) - 1]} ${y}`;
+}
+/** "2026-02" to "2026-02-28". */
+export const lastDay = (month: string) => toDay(new Date(Number(month.slice(0, 4)), Number(month.slice(5)), 0));
+
+const KEEP = /^(N|S|E|W|NE|NW|SE|SW)$/;
+/** The Census writes "100 MAIN ST, DENVER, CO, 80202". Quieten it, leaving states and compass points alone. */
+export const calmAddress = (address: string) =>
+  address !== address.toUpperCase()
+    ? address
+    : address
+        .split(", ")
+        .map((part) =>
+          /^[A-Z]{2}$/.test(part) ? part : part.replace(/[A-Z]+/g, (word) => (KEEP.test(word) ? word : word[0] + word.slice(1).toLowerCase())),
+        )
+        .join(", ");
+
 /** "12.5" to 12.5. Undefined when it is not an amount. */
 export function parseAmount(text: string): number | undefined {
   const clean = text.replace(/[$,\s]/g, "");

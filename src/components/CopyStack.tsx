@@ -1,57 +1,54 @@
 import type { ReactNode } from "react";
 import { Pressable, View } from "react-native";
 import { useTheme } from "../lib/theme";
-import { T } from "./ui";
+import { Icon, T } from "./ui";
 
-type Copy = { label: string; value: string; onPress: () => void };
+type Copy = { label: string; value?: string; onPress: () => void };
+const STEP = 8;
 
-function Strip({ copy, color, depth }: { copy?: Copy; color: string; depth: number }) {
+function Strip({ copy }: { copy?: Copy }) {
+  const theme = useTheme();
+  if (!copy) return <View style={{ height: 14 }} />;
   return (
     <Pressable
-      disabled={!copy}
-      onPress={copy?.onPress}
-      accessibilityRole={copy ? "button" : undefined}
-      accessibilityLabel={copy && `${copy.label}, ${copy.value}`}
+      onPress={copy.onPress}
+      accessibilityRole="button"
+      accessibilityLabel={copy.value ? `${copy.label}, ${copy.value}` : copy.label}
       style={({ pressed }) => ({
-        marginLeft: depth * 8,
-        marginRight: -depth * 8,
-        marginTop: -6,
-        paddingTop: copy ? 18 : 14,
-        paddingBottom: copy ? 12 : 0,
-        paddingHorizontal: 20,
-        backgroundColor: color,
-        borderBottomLeftRadius: 6,
-        borderBottomRightRadius: 6,
-        borderTopRightRadius: 6,
-        zIndex: -depth,
+        minHeight: 48,
+        paddingHorizontal: 16,
         flexDirection: "row",
+        alignItems: "center",
         justifyContent: "space-between",
         gap: 12,
-        opacity: pressed ? 0.75 : 1,
+        opacity: pressed ? 0.6 : 1,
       })}
     >
-      {copy && (
-        <>
-          <T tone="onCopy" style={{ flexShrink: 1 }}>
-            {copy.label}
-          </T>
-          <T kind="amount" tone="onCopy">
-            {copy.value}
-          </T>
-        </>
+      <T kind="heading" tone="onCopy" style={{ flexShrink: 1 }}>
+        {copy.label}
+      </T>
+      {copy.value ? (
+        <T kind="amount" tone="onCopy">
+          {copy.value}
+        </T>
+      ) : (
+        <Icon name="chevron.right" color={theme.onCopy} size={16} />
       )}
     </Pressable>
   );
 }
 
-/** A three-part receipt: the white original over its canary and pink copies. */
+/** A three-part receipt. The canary and pink copies stick out above the white original they lie behind. */
 export function CopyStack({ children, canary, pink }: { children: ReactNode; canary?: Copy; pink?: Copy }) {
   const theme = useTheme();
+  const forward = { marginLeft: -STEP, marginRight: STEP, marginBottom: -STEP, borderRadius: 6 };
   return (
-    <View style={{ marginRight: 16, zIndex: 0 }}>
-      <View style={{ backgroundColor: theme.sheet, borderRadius: 6 }}>{children}</View>
-      <Strip copy={canary} color={theme.canary} depth={1} />
-      <Strip copy={pink} color={theme.pink} depth={2} />
+    <View style={{ marginLeft: STEP * 2, marginBottom: STEP * 2, borderRadius: 6, backgroundColor: theme.pink }}>
+      <Strip copy={pink} />
+      <View style={[forward, { backgroundColor: theme.canary }]}>
+        <Strip copy={canary} />
+        <View style={[forward, { backgroundColor: theme.sheet }]}>{children}</View>
+      </View>
     </View>
   );
 }

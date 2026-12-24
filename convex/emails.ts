@@ -86,7 +86,7 @@ export const finish = privateMutation({
     if (!email) return;
     if (args.expense) {
       yield* insertExpense(
-        { ...args.expense, status: "needs_review", reviewReason: "Drafted from a forwarded email. Your agent should check it against the receipt." },
+        { ...args.expense, status: "needs_review", reviewReason: "Drafted from a forwarded email. Check it against the receipt." },
         { source: "email", emailId: email._id },
       );
     }

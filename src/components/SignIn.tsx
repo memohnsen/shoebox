@@ -31,8 +31,8 @@ export function SignIn() {
       >
         <View style={{ width: "100%", maxWidth: 400, alignSelf: "center" }}>
           <CopyStack>
-            <View style={{ padding: 24, gap: 16 }}>
-              <T kind="title">Shoebox</T>
+            <View style={{ padding: 24, gap: 14 }}>
+              <T kind="figure">Shoebox</T>
               <T tone="faded">Enter your owner passphrase to see your receipts and mileage.</T>
               <TextInput
                 accessibilityLabel="Owner passphrase"

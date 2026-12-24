@@ -12,6 +12,10 @@ import { useTheme } from "../../../lib/theme";
 
 const KIND = { app: "Phone", mcp: "Access key", oauth: "Agent", refresh: "Agent" };
 
+/** "2025" for a whole year, "Jul 1 to Dec 31" for part of one. */
+const period = (start: string, end: string) =>
+  start.endsWith("-01-01") && end === `${start.slice(0, 4)}-12-31` ? start.slice(0, 4) : `${shortDate(start)} to ${shortDate(end)}`;
+
 function CopyLine({ label, value }: { label: string; value: string }) {
   const [copied, setCopied] = useState(false);
   const copy = attempt(() => Clipboard.setStringAsync(value)).pipe(
@@ -26,8 +30,8 @@ function CopyLine({ label, value }: { label: string; value: string }) {
       icon={copied ? "checkmark" : "doc.on.doc"}
       onPress={() => start(copy)}
       value={
-        <T kind="small" style={{ textAlign: "right" }}>
-          {value}
+        <T kind="small" numberOfLines={1} ellipsizeMode="middle">
+          {value.replace("https://", "")}
         </T>
       }
     />
@@ -90,10 +94,10 @@ export default function Settings() {
         contentContainerStyle={[{ paddingTop: 12, paddingBottom: 40 }, gutters]}
       >
         <View style={{ gap: 28, width: "100%", maxWidth: 620, alignSelf: "center" }}>
-          <Section title="Add receipts from anywhere" note="Forward a receipt or invoice to the email address and it is filed for your agent to check. Give the agent address to Claude or any other MCP app.">
+          <Section title="Send receipts in" note="Forward receipts to the email address. Give the agent address to Claude or any other MCP app.">
             {email && (email.forwardTo ? <CopyLine label="Email" value={email.forwardTo} /> : <Line label="Email" value="Not set up yet" />)}
             <Rule />
-            <CopyLine label="Agent" value={`${SITE_URL}/mcp`} />
+            <CopyLine label="Agent address" value={`${SITE_URL}/mcp`} />
           </Section>
 
           <Section
@@ -109,7 +113,7 @@ export default function Settings() {
             {rates?.rates.slice(0, 3).map((r, i) => (
               <View key={r.start}>
                 {i > 0 && <Rule />}
-                <Line label={`${shortDate(r.start)} to ${shortDate(r.end)}`} value={`${r.business}¢`} />
+                <Line label={period(r.start, r.end)} value={`${r.business}¢ a mile`} />
               </View>
             ))}
             <Rule />
@@ -126,13 +130,14 @@ export default function Settings() {
             <Line label="Mileage log" icon="square.and.arrow.up" onPress={() => share("mileage")} />
           </Section>
 
-          <Section title="Who has access" note="Tap one to remove it.">
+          <Section title="Who has access" note="Removing one cuts it off right away.">
             {keys?.map((k, i) => (
               <View key={k.id}>
                 {i > 0 && <Rule />}
                 <Line
                   label={k.name}
                   value={k.current ? "This phone" : KIND[k.kind]}
+                  icon={k.current ? undefined : "minus.circle"}
                   onPress={
                     k.current
                       ? undefined

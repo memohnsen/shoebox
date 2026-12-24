@@ -1,13 +1,12 @@
-import DateTimePicker from "@react-native-community/datetimepicker";
 import * as Effect from "effect/Effect";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { ScrollView, Switch, View } from "react-native";
 import { api } from "../../convex/_generated/api";
 import type { Id } from "../../convex/_generated/dataModel";
-import { Button, Chips, Field, FormSheet, Loading, Rule, Sheet, T, useGutters } from "../components/ui";
+import { Chips, DateLine, Field, FormSheet, Line, Loading, Rule, Sheet, T, useGutters, useTask } from "../components/ui";
 import { orAlert, problem } from "../lib/effect";
-import { parseAmount, today, toDate, toDay } from "../lib/format";
+import { parseAmount, today } from "../lib/format";
 import { useOwnerAction, useOwnerQuery } from "../lib/session";
 import { useTheme } from "../lib/theme";
 
@@ -41,6 +40,15 @@ function Form({ id, initial }: { id?: Id<"trips">; initial: Draft }) {
   const [draft, setDraft] = useState(initial);
   const set = (patch: Partial<Draft>) => setDraft((d) => ({ ...d, ...patch }));
   const places = useOwnerQuery(api.places.list, {});
+  const [typing, setTyping] = useState<number | null>(null);
+  const [saving, run] = useTask();
+  const setStop = (i: number, text: string) => set({ stops: draft.stops.map((s, j) => (j === i ? text : s)) });
+  /** Saved places that fit what is typed so far. */
+  const suggest = (text: string) =>
+    (places ?? [])
+      .map((p) => p.name)
+      .filter((name) => name !== text && name.toLowerCase().includes(text.trim().toLowerCase()))
+      .slice(0, 4);
   const log = useOwnerAction(api.trips.log);
   const update = useOwnerAction(api.trips.update);
 
@@ -65,6 +73,9 @@ function Form({ id, initial }: { id?: Id<"trips">; initial: Draft }) {
       <Stack.Toolbar placement="left">
         <Stack.Toolbar.Button icon="xmark" accessibilityLabel="Close" onPress={() => router.back()} />
       </Stack.Toolbar>
+      <Stack.Toolbar placement="right">
+        <Stack.Toolbar.Button icon="checkmark" variant="done" accessibilityLabel="Save trip" disabled={saving} onPress={() => run(save)} />
+      </Stack.Toolbar>
       <ScrollView
         style={{ backgroundColor: theme.desk }}
         contentInsetAdjustmentBehavior="automatic"
@@ -76,10 +87,7 @@ function Form({ id, initial }: { id?: Id<"trips">; initial: Draft }) {
           <Sheet>
             <Field label="Why you drove" value={draft.purpose} onChangeText={(purpose) => set({ purpose })} placeholder="Client meeting" />
             <Rule />
-            <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 16, paddingVertical: 10 }}>
-              <T tone="faded">Date</T>
-              <DateTimePicker value={toDate(draft.date)} mode="date" display="compact" accentColor={theme.ink} onChange={(_, d) => d && set({ date: toDay(d) })} />
-            </View>
+            <DateLine value={draft.date} onChange={(date) => set({ date })} />
           </Sheet>
           <Sheet>
             {draft.stops.map((stop, i) => (
@@ -88,19 +96,26 @@ function Form({ id, initial }: { id?: Id<"trips">; initial: Draft }) {
                 <Field
                   label={i === 0 ? "From" : "To"}
                   value={stop}
-                  placeholder={places?.[i]?.name ?? "Address, city and state"}
+                  placeholder="Saved place or full address"
                   autoCapitalize="words"
-                  onChangeText={(text) => set({ stops: draft.stops.map((s, j) => (j === i ? text : s)) })}
+                  onFocus={() => setTyping(i)}
+                  onChangeText={(text) => setStop(i, text)}
                 />
+                {typing === i && suggest(stop).length > 0 && (
+                  <View style={{ paddingHorizontal: 12, paddingBottom: 12 }}>
+                    <Chips onSheet options={suggest(stop).map((name) => ({ value: name, label: name }))} value={null} onChange={(name) => setStop(i, name)} />
+                  </View>
+                )}
               </View>
             ))}
+            <Rule />
+            <Line label="Add a stop" icon="plus" onPress={() => set({ stops: [...draft.stops, ""] })} />
             <Rule />
             <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 16, paddingVertical: 10 }}>
               <T tone="faded">Round trip</T>
               <Switch accessibilityLabel="Round trip" value={draft.roundTrip} onValueChange={(roundTrip) => set({ roundTrip })} trackColor={{ true: theme.ink }} />
             </View>
           </Sheet>
-          <Button quiet label="Add a stop" icon="plus" onPress={() => set({ stops: [...draft.stops, ""] })} />
           <Chips
             options={[
               { value: "business", label: "Business" },
@@ -118,7 +133,6 @@ function Form({ id, initial }: { id?: Id<"trips">; initial: Draft }) {
               Leave miles empty to measure the drive. The IRS rate is applied for you.
             </T>
           </View>
-          <Button label="Save trip" onPress={() => save} />
         </View>
       </ScrollView>
     </>

@@ -1,13 +1,14 @@
 import { useColorScheme } from "react-native";
 
 // Named after a three-part receipt book: white original, canary and pink copies,
-// written in carbon-blue ink.
+// written in carbon-blue ink. Canary always means "this needs you", pink always means mileage.
 const light = {
   desk: "#E4E8F1",
   sheet: "#FFFFFF",
   ink: "#1B2A6B",
   faded: "#56608C",
   rule: "#CDD4E6",
+  picked: "#DCE2F5",
   canary: "#FFE45C",
   pink: "#F7B3C5",
   onCopy: "#1B2A6B",
@@ -19,6 +20,7 @@ const dark: typeof light = {
   ink: "#E3E8FF",
   faded: "#A3AEDB",
   rule: "#334079",
+  picked: "#2A3673",
   canary: "#F2D64B",
   pink: "#EFA0B6",
   onCopy: "#141E4D",
@@ -28,13 +30,15 @@ const dark: typeof light = {
 export type Theme = typeof light;
 export const useTheme = (): Theme => (useColorScheme() === "dark" ? dark : light);
 
+// Titles and amounts are condensed: a folded iPhone Duo is about as narrow as a receipt.
+// Avenir sits high in its line, so the padding brings it level with the system font.
 export const type = {
-  figure: { fontSize: 44, fontWeight: "700", letterSpacing: -1.2, fontVariant: ["tabular-nums"] },
-  title: { fontSize: 24, fontWeight: "700", letterSpacing: -0.4 },
-  heading: { fontSize: 18, fontWeight: "600" },
+  figure: { fontFamily: "AvenirNextCondensed-Bold", fontSize: 52, lineHeight: 56, paddingTop: 6, fontVariant: ["tabular-nums"] },
+  title: { fontFamily: "AvenirNextCondensed-DemiBold", fontSize: 28, lineHeight: 32, paddingTop: 3 },
+  heading: { fontFamily: "AvenirNextCondensed-DemiBold", fontSize: 21, lineHeight: 26, paddingTop: 2 },
   body: { fontSize: 17, lineHeight: 23 },
   small: { fontSize: 14, lineHeight: 19 },
-  amount: { fontSize: 17, fontWeight: "600", fontVariant: ["tabular-nums"] },
+  amount: { fontFamily: "AvenirNextCondensed-DemiBold", fontSize: 20, lineHeight: 24, paddingTop: 3, fontVariant: ["tabular-nums"] },
 } as const;
 
 /** From this width up, lists show their detail beside them: iPhone Duo unfolded. */

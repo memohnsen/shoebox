@@ -1,13 +1,12 @@
-import DateTimePicker from "@react-native-community/datetimepicker";
 import * as Effect from "effect/Effect";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { ScrollView, View } from "react-native";
 import { api } from "../../convex/_generated/api";
 import type { Id } from "../../convex/_generated/dataModel";
-import { Button, Chips, Field, FormSheet, Loading, Rule, Sheet, T, useGutters } from "../components/ui";
+import { CategoryLine, DateLine, Field, FormSheet, Loading, Rule, Sheet, T, Tile, useGutters, useTask } from "../components/ui";
 import { orAlert, problem } from "../lib/effect";
-import { parseAmount, today, toDate, toDay } from "../lib/format";
+import { parseAmount, today } from "../lib/format";
 import { useOwnerMutation, useOwnerQuery, useSession } from "../lib/session";
 import { useTheme } from "../lib/theme";
 import { pickReceipts, type Source, uploadReceipt } from "../lib/upload";
@@ -41,7 +40,7 @@ function Form({ id, initial }: { id?: Id<"expenses">; initial: Draft }) {
   const { token } = useSession();
   const [draft, setDraft] = useState(initial);
   const set = (patch: Partial<Draft>) => setDraft((d) => ({ ...d, ...patch }));
-  const categories = useOwnerQuery(api.categories.list, {});
+  const [saving, run] = useTask();
   const create = useOwnerMutation(api.expenses.create);
   const update = useOwnerMutation(api.expenses.update);
 
@@ -74,6 +73,9 @@ function Form({ id, initial }: { id?: Id<"expenses">; initial: Draft }) {
       <Stack.Toolbar placement="left">
         <Stack.Toolbar.Button icon="xmark" accessibilityLabel="Close" onPress={() => router.back()} />
       </Stack.Toolbar>
+      <Stack.Toolbar placement="right">
+        <Stack.Toolbar.Button icon="checkmark" variant="done" accessibilityLabel="Save expense" disabled={saving} onPress={() => run(save)} />
+      </Stack.Toolbar>
       <ScrollView
         style={{ backgroundColor: theme.desk }}
         contentInsetAdjustmentBehavior="automatic"
@@ -82,38 +84,29 @@ function Form({ id, initial }: { id?: Id<"expenses">; initial: Draft }) {
         contentContainerStyle={[{ paddingVertical: 20 }, gutters]}
       >
         <View style={{ gap: 20, width: "100%", maxWidth: 560, alignSelf: "center" }}>
-          <View style={{ gap: 10 }}>
-            <T kind="heading">{id ? "Attach a receipt" : "Start from a receipt"}</T>
-            <Button label="Take a photo" icon="camera" onPress={() => addReceipt("camera")} />
-            <Button quiet label="Choose photos" icon="photo" onPress={() => addReceipt("photos")} />
-            <Button quiet label="Choose a PDF or file" icon="doc" onPress={() => addReceipt("files")} />
+          <View style={{ gap: 8 }}>
+            <View style={{ flexDirection: "row", gap: 8 }}>
+              <Tile label="Camera" icon="camera" onPress={() => addReceipt("camera")} />
+              <Tile label="Photos" icon="photo" onPress={() => addReceipt("photos")} />
+              <Tile label="Files" icon="doc" onPress={() => addReceipt("files")} />
+            </View>
+            <T kind="small" tone="faded">
+              {id ? "Adds a receipt to this expense." : "Add a receipt and your agent fills in the rest, or type it in below."}
+            </T>
           </View>
-          <View style={{ gap: 10 }}>
-            <T kind="heading">{id ? "Details" : "Or type it in"}</T>
-            <Sheet>
-              <Field label="Merchant" value={draft.merchant} onChangeText={(merchant) => set({ merchant })} />
-              <Rule />
-              <Field label="Total in US dollars" value={draft.total} onChangeText={(total) => set({ total })} keyboardType="numbers-and-punctuation" placeholder="0.00" />
-              <Rule />
-              <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 16, paddingVertical: 10 }}>
-                <T tone="faded">Date</T>
-                <DateTimePicker value={toDate(draft.date)} mode="date" display="compact" accentColor={theme.ink} onChange={(_, d) => d && set({ date: toDay(d) })} />
-              </View>
-              <Rule />
-              <Field label="Paid with" value={draft.paymentMethod} onChangeText={(paymentMethod) => set({ paymentMethod })} placeholder="Visa 4242" />
-              <Rule />
-              <Field label="Notes" value={draft.notes} onChangeText={(notes) => set({ notes })} multiline />
-            </Sheet>
-          </View>
-          <View style={{ gap: 10 }}>
-            <T kind="heading">Category</T>
-            <Chips
-              options={(categories ?? []).map((c) => ({ value: c.name, label: c.name }))}
-              value={draft.category}
-              onChange={(category) => set({ category: category === draft.category ? null : category })}
-            />
-          </View>
-          <Button label="Save expense" onPress={() => save} />
+          <Sheet>
+            <Field label="Merchant" value={draft.merchant} onChangeText={(merchant) => set({ merchant })} />
+            <Rule />
+            <Field label="Total in US dollars" value={draft.total} onChangeText={(total) => set({ total })} keyboardType="numbers-and-punctuation" placeholder="0.00" />
+            <Rule />
+            <DateLine value={draft.date} onChange={(date) => set({ date })} />
+            <Rule />
+            <CategoryLine value={draft.category} onChange={(category) => set({ category })} />
+            <Rule />
+            <Field label="Paid with" value={draft.paymentMethod} onChangeText={(paymentMethod) => set({ paymentMethod })} placeholder="Visa 4242" />
+            <Rule />
+            <Field label="Notes" value={draft.notes} onChangeText={(notes) => set({ notes })} multiline />
+          </Sheet>
         </View>
       </ScrollView>
     </>

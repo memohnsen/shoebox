@@ -1,50 +1,54 @@
-import { useState } from "react";
 import { Pressable, View } from "react-native";
-import { money } from "../lib/format";
+import { money, monthName, today } from "../lib/format";
 import { useTheme } from "../lib/theme";
 import { T } from "./ui";
 
-const NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-const HEIGHT = 96;
+const HEIGHT = 104;
 
-/** Spending per month. Tap a month to read its amount. */
-export function MonthBars({ year, months }: { year: number; months: { month: string; spent: number }[] }) {
+/** Spending per month, with the biggest one named. Tap a month to see what was in it. */
+export function MonthBars({ year, months, onPress }: { year: number; months: { month: string; spent: number }[]; onPress: (month: string) => void }) {
   const theme = useTheme();
-  const [picked, setPicked] = useState<number | null>(null);
-  const values = NAMES.map((_, i) => months.find((m) => m.month === `${year}-${String(i + 1).padStart(2, "0")}`)?.spent ?? 0);
-  const max = Math.max(...values, 1);
+  const bars = Array.from({ length: 12 }, (_, i) => {
+    const month = `${year}-${String(i + 1).padStart(2, "0")}`;
+    return { month, spent: months.find((m) => m.month === month)?.spent ?? 0 };
+  });
+  const max = Math.max(...bars.map((b) => b.spent), 1);
+  const peak = bars.findIndex((b) => b.spent === max);
+  const now = today().slice(0, 7);
   return (
-    <View style={{ gap: 8 }}>
-      <T kind="small" tone="faded">
-        {picked === null ? "Tap a month for its total" : `${NAMES[picked]}: ${money(values[picked])}`}
-      </T>
-      <View style={{ flexDirection: "row", gap: 2 }}>
-        {values.map((value, i) => (
-          <Pressable
-            key={NAMES[i]}
-            accessibilityRole="button"
-            accessibilityLabel={`${NAMES[i]}, ${money(value)}`}
-            accessibilityState={{ selected: picked === i }}
-            onPress={() => setPicked(picked === i ? null : i)}
-            style={{ flex: 1, alignItems: "center", gap: 4 }}
-          >
-            <View style={{ height: HEIGHT, width: "100%", maxWidth: 24, justifyContent: "flex-end" }}>
-              <View
-                style={{
-                  height: value > 0 ? Math.max(4, (value / max) * HEIGHT) : 1,
-                  backgroundColor: value > 0 ? theme.ink : theme.rule,
-                  borderTopLeftRadius: 4,
-                  borderTopRightRadius: 4,
-                  opacity: picked === null || picked === i ? 1 : 0.35,
-                }}
-              />
-            </View>
-            <T kind="small" tone={picked === i ? "ink" : "faded"} style={{ fontSize: 12 }}>
-              {NAMES[i][0]}
-            </T>
-          </Pressable>
-        ))}
-      </View>
+    <View style={{ flexDirection: "row", gap: 3 }}>
+      {bars.map(({ month, spent }, i) => (
+        <Pressable
+          key={month}
+          accessibilityRole="button"
+          accessibilityLabel={`${monthName(month)}, ${money(spent)}`}
+          disabled={spent <= 0}
+          onPress={() => onPress(month)}
+          style={({ pressed }) => ({ flex: 1, alignItems: "center", gap: 4, opacity: pressed ? 0.5 : 1 })}
+        >
+          <View style={{ height: HEIGHT + 24, width: "100%", justifyContent: "flex-end" }}>
+            {i === peak && (
+              // Wider than its bar, so it hangs over the neighbours and is kept inside at the ends.
+              <View style={{ width: 80, alignSelf: i > 9 ? "flex-end" : i < 2 ? "flex-start" : "center", alignItems: i > 9 ? "flex-end" : i < 2 ? "flex-start" : "center" }}>
+                <T kind="amount" numberOfLines={1}>
+                  {money(spent, true)}
+                </T>
+              </View>
+            )}
+            <View
+              style={{
+                height: spent > 0 ? Math.max(4, (spent / max) * HEIGHT) : 2,
+                backgroundColor: spent > 0 ? theme.ink : theme.rule,
+                borderTopLeftRadius: spent > 0 ? 3 : 0,
+                borderTopRightRadius: spent > 0 ? 3 : 0,
+              }}
+            />
+          </View>
+          <T kind="small" tone={month === now ? "ink" : "faded"} style={month === now && { fontWeight: "700" }}>
+            {monthName(month)[0]}
+          </T>
+        </Pressable>
+      ))}
     </View>
   );
 }

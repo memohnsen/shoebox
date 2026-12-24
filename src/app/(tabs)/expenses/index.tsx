@@ -1,12 +1,12 @@
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { useDeferredValue, useEffect, useState } from "react";
-import { FlatList, View } from "react-native";
+import { Pressable, View } from "react-native";
 import { api } from "../../../../convex/_generated/api";
 import type { Id } from "../../../../convex/_generated/dataModel";
 import { ExpenseDetail } from "../../../components/ExpenseDetail";
-import { ListRow } from "../../../components/ListRow";
-import { Chips, Empty, Loading, Panes, T, useGutters, useWide } from "../../../components/ui";
-import { money, shortDate } from "../../../lib/format";
+import { MonthList } from "../../../components/MonthList";
+import { Chips, Empty, Icon, Loading, Panes, T, useWide } from "../../../components/ui";
+import { money } from "../../../lib/format";
 import { useOwnerQuery } from "../../../lib/session";
 import { useTheme } from "../../../lib/theme";
 
@@ -17,26 +17,33 @@ const FILTERS = [
 ];
 const PAGE = 60;
 
+/** What was tapped on the overview: a category, a month or a year. */
+type Only = { label: string; category?: string; from?: string; to?: string };
+type Params = { filter?: string; label?: string; category?: string; from?: string; to?: string; at?: string };
+
 export default function Expenses() {
   const theme = useTheme();
   const wide = useWide();
-  const gutters = useGutters(wide ? "left" : "both");
-  const params = useLocalSearchParams<{ filter?: string }>();
-  const [filter, setFilter] = useState(params.filter ?? "all");
+  const params = useLocalSearchParams<Params>();
+  const [filter, setFilter] = useState("all");
+  const [only, setOnly] = useState<Only | null>(null);
   const [search, setSearch] = useState("");
   const [limit, setLimit] = useState(PAGE);
   const [selected, setSelected] = useState<Id<"expenses"> | null>(null);
   useEffect(() => {
-    if (params.filter) {
-      setFilter(params.filter);
-      router.setParams({ filter: undefined });
-    }
-  }, [params.filter]);
+    const { filter, label, category, from, to } = params;
+    setFilter(filter || "all");
+    setOnly(label ? { label, category: category || undefined, from: from || undefined, to: to || undefined } : null);
+    setSelected(null);
+  }, [params.at]);
 
   const live = useOwnerQuery(api.expenses.list, {
     search: useDeferredValue(search) || undefined,
     status: filter === "review" ? "needs_review" : undefined,
     missingReceipt: filter === "missing" ? true : undefined,
+    category: only?.category === "Uncategorized" ? "none" : only?.category,
+    from: only?.from,
+    to: only?.to,
     limit: Math.min(limit, 500),
   });
   // Keep the last results up while the next ones load, so the list does not flash.
@@ -45,49 +52,61 @@ export default function Expenses() {
     if (live) setData(live);
   }, [live]);
 
-  const current = data?.expenses.find((e) => e.id === selected) ?? data?.expenses[0];
-  const open = (id: Id<"expenses">) => (wide ? setSelected(id) : router.push({ pathname: "/expenses/[id]", params: { id } }));
+  const expenses = data?.expenses ?? [];
+  const current = expenses.find((e) => e.id === selected) ?? expenses[0];
+
+  const spansMonths = new Set(expenses.map((e) => e.date.slice(0, 7))).size > 1;
 
   const list = (
-    <FlatList
-      data={data?.expenses ?? []}
-      keyExtractor={(e) => e.id}
-      style={{ backgroundColor: theme.desk }}
-      contentInsetAdjustmentBehavior="automatic"
-      keyboardDismissMode="on-drag"
-      contentContainerStyle={[{ gap: 6, paddingTop: 8, paddingBottom: 40 }, gutters]}
-      onEndReached={() => data?.nextOffset && setLimit(limit + PAGE)}
-      ListHeaderComponent={
-        <View style={{ gap: 12, paddingBottom: 8 }}>
+    <MonthList
+      rows={expenses.map((e) => ({
+        id: e.id,
+        date: e.date,
+        title: e.merchant,
+        detail: [filter !== "review" && e.status === "needs_review" && "To review", e.category ?? "Uncategorized"].filter(Boolean).join(", "),
+        amount: e.total === null ? null : money(e.total),
+        marked: e.status === "needs_review",
+      }))}
+      total={(ids) => money(expenses.reduce((sum, e) => sum + (ids.has(e.id) ? (e.total ?? 0) : 0), 0))}
+      more={data?.nextOffset != null}
+      onMore={() => setLimit(limit + PAGE)}
+      selected={wide ? current?.id : undefined}
+      onPress={(id) => (wide ? setSelected(id as Id<"expenses">) : router.push({ pathname: "/expenses/[id]", params: { id } }))}
+      header={
+        <View style={{ gap: 8 }}>
           <Chips options={FILTERS} value={filter} onChange={setFilter} />
-          {data && data.matching > 0 && (
-            <T tone="faded">
+          {only && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`Showing ${only.label}. Show everything`}
+              onPress={() => setOnly(null)}
+              style={{ flexDirection: "row", alignItems: "center", gap: 8, minHeight: 44, alignSelf: "flex-start", paddingHorizontal: 14, borderRadius: 22, backgroundColor: theme.ink }}
+            >
+              <T kind="small" style={{ fontWeight: "600", color: theme.sheet }}>
+                Only {only.label}
+              </T>
+              <Icon name="xmark" color={theme.sheet} size={13} />
+            </Pressable>
+          )}
+          {/* One month on its own already shows this total. */}
+          {data && spansMonths && (only || search || filter !== "all") && (
+            <T kind="small" tone="faded">
               {data.matching === 1 ? "1 expense" : `${data.matching.toLocaleString()} expenses`}, {money(data.matchingTotal)}
             </T>
           )}
         </View>
       }
-      ListEmptyComponent={
+      empty={
         !data ? (
           <Loading />
-        ) : filter === "review" && !search ? (
-          <Empty title="Nothing to review" detail="New receipts wait here until your agent has read them." />
-        ) : search || filter !== "all" ? (
+        ) : filter === "review" && !search && !only ? (
+          <Empty title="Nothing to review" detail="Forwarded receipts and photos wait here until you or your agent have checked them." />
+        ) : search || only || filter !== "all" ? (
           <Empty title="No matches" detail="Try another word or filter." />
         ) : (
           <Empty title="No expenses yet" detail="Forward a receipt by email, ask your agent, or tap + to add one." />
         )
       }
-      renderItem={({ item: e }) => (
-        <ListRow
-          title={e.merchant}
-          detail={`${shortDate(e.date)}, ${e.category ?? "Uncategorized"}`}
-          amount={e.total === null ? "?" : money(e.total)}
-          flag={e.status === "needs_review" ? "To review" : undefined}
-          selected={wide && e.id === current?.id}
-          onPress={() => open(e.id)}
-        />
-      )}
     />
   );
 
@@ -98,7 +117,7 @@ export default function Expenses() {
       <Stack.Toolbar placement="right">
         <Stack.Toolbar.Button icon="plus" accessibilityLabel="Add an expense" onPress={() => router.push("/expense-form")} />
       </Stack.Toolbar>
-      <Panes list={list} detail={current && <ExpenseDetail key={current.id} id={current.id} pane onDeleted={() => setSelected(null)} />} />
+      <Panes list={list} detail={current && <ExpenseDetail key={current.id} id={current.id} pane onDone={setSelected} />} />
     </>
   );
 }
