@@ -139,7 +139,7 @@ export default defineSchema({
     .index("by_hash", ["hash"])
     .index("by_clientId", ["clientId"]),
 
-  signInAttempts: defineTable({ failures: v.number(), windowStart: v.number() }),
+  signInAttempts: defineTable({ failures: v.number(), lastAt: v.number() }),
 
   uploadTickets: defineTable({
     hash: v.string(),

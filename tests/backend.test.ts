@@ -51,6 +51,25 @@ it.live("every public function refuses a bad token", () => Effect.gen(function* 
   expect(yield* refusal(t.action(api.files.addFromUrl, { token: "nope", url: "https://x.test" }))).toMatch(/Not signed in/);
 }));
 
+it.live("spreading guesses out does not get more than ten into 15 minutes", () => Effect.gen(function* () {
+  const { t } = yield* setup;
+  const minute = 60_000;
+  const start = Date.now();
+  const guess = t.mutation(api.auth.signIn, { passphrase: "wrong", device: "x" });
+  const at = (minutes: number) => Effect.sync(() => vi.setSystemTime(start + minutes * minute));
+  yield* Effect.sync(() => vi.useFakeTimers({ toFake: ["Date"] }));
+  yield* Effect.gen(function* () {
+    yield* at(0);
+    yield* guess;
+    yield* at(14);
+    for (let i = 0; i < 9; i++) expect(yield* guess).toMatchObject({ error: expect.stringMatching(/not right/) });
+    yield* at(16);
+    expect(yield* guess).toMatchObject({ error: expect.stringMatching(/Too many/) });
+    yield* at(30);
+    expect(yield* guess).toMatchObject({ error: expect.stringMatching(/not right/) });
+  }).pipe(Effect.ensuring(Effect.sync(() => vi.useRealTimers())));
+}));
+
 it.live("sign-in locks after repeated misses, and signing out ends the session", () => Effect.gen(function* () {
   const { t } = yield* setup;
   const good = yield* t.mutation(api.auth.signIn, { passphrase: " correct-horse ", device: "iPhone" });
@@ -60,7 +79,7 @@ it.live("sign-in locks after repeated misses, and signing out ends the session",
   expect(yield* refusal(t.query(api.auth.listKeys, { token: good.token }))).toMatch(/Not signed in/);
 
   for (let i = 0; i < 10; i++) yield* t.mutation(api.auth.signIn, { passphrase: "wrong", device: "x" });
-  expect(yield* t.mutation(api.auth.signIn, { passphrase: "correct-horse", device: "x" })).toMatchObject({ ok: false, error: /Too many/ });
+  expect(yield* t.mutation(api.auth.signIn, { passphrase: "correct-horse", device: "x" })).toMatchObject({ ok: false, error: expect.stringMatching(/Too many/) });
 }));
 
 describe("expenses", () => {

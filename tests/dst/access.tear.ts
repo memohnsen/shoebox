@@ -7,6 +7,7 @@ import { attempt, closeWorld, op, openWorld, passDay, type Problems, requireNone
 // One owner, many keys. A code opens the door once, a revoked agent stays out even
 // if it was renewing its key at that moment, and guessing the passphrase locks.
 
+const LOCK_MS = 15 * 60_000;
 const MAX_STEPS = 24;
 type Op =
   | { do: "connect" }
@@ -41,8 +42,8 @@ type App = {
   connections: Connection[];
   ticket: string;
   uploads: number;
-  /** Wrong guesses answered since the last right one or the last time the lock could have ended. */
-  misses: number;
+  /** When each wrong guess since the last right one was answered. */
+  misses: number[];
   broken: Problems;
   seen: Set<string>;
 };
@@ -66,7 +67,7 @@ async function look(app: App) {
   const twice = app.codes.find((c) => c.uses > 1);
   report("a-code-works-once", twice ? `a code was used ${twice.uses} times` : null);
   report("an-upload-link-runs-out", app.uploads > 50 ? `one link took ${app.uploads} files` : null);
-  report("guessing-locks", app.misses > 10 ? `${app.misses} wrong guesses were allowed in one window` : null);
+  report("guessing-locks", app.misses.some((at, i) => app.misses[i + 10] - at < LOCK_MS) ? "11 wrong guesses were allowed within 15 minutes" : null);
 }
 
 async function run(app: App, action: Op): Promise<string> {
@@ -83,7 +84,7 @@ async function run(app: App, action: Op): Promise<string> {
         backend.mutation(internal.oauth.approve, { passphrase: "correct-horse", clientId, redirectUri: REDIRECT, codeChallenge: CHALLENGE }),
       );
       if (approved.is !== "done" || !approved.value.ok) return "locked out";
-      app.misses = 0;
+      app.misses = [];
       app.codes.push({ code: approved.value.code, clientId, uses: 0 });
       return "approved";
     }
@@ -126,8 +127,8 @@ async function run(app: App, action: Op): Promise<string> {
       for (let i = 0; i < action.times; i++) {
         const answer = await backend.mutation(api.auth.signIn, { passphrase: action.right ? "correct-horse" : "wrong", device: "Phone" });
         last = answer.ok ? "let in" : answer.error;
-        if (answer.ok) app.misses = 0;
-        else if (/not right/.test(answer.error)) app.misses++;
+        if (answer.ok) app.misses = [];
+        else if (/not right/.test(answer.error)) app.misses.push(w.clock.nowMs());
       }
       return last;
     }
@@ -139,11 +140,10 @@ async function run(app: App, action: Op): Promise<string> {
     }
     case "wait":
       await w.clock.advanceMs(action.minutes * 60_000);
-      if (action.minutes >= 15) app.misses = 0;
       return "waited";
     case "days": {
       for (let i = 0; i < action.days; i++) await passDay(w);
-      app.misses = 0;
+      app.misses = [];
       const now = w.clock.nowMs();
       const stale = await backend.run(async (ctx) =>
         [...(await ctx.db.query("tokens").collect()), ...(await ctx.db.query("oauthCodes").collect()), ...(await ctx.db.query("uploadTickets").collect())].filter(
@@ -168,7 +168,7 @@ const app = host<App, Op, string, { problems: Problems; seen: string[] }>({
   open: async (ctx) => {
     const w = await openWorld(ctx.clock);
     const { url } = await w.backend.mutation(api.files.createUploadLink, { token: w.token });
-    return { w, codes: [], connections: [], ticket: new URL(url).searchParams.get("ticket")!, uploads: 0, misses: 0, broken: {}, seen: new Set() };
+    return { w, codes: [], connections: [], ticket: new URL(url).searchParams.get("ticket")!, uploads: 0, misses: [], broken: {}, seen: new Set() };
   },
   scheduler: ({ w }) => w.gates,
   act: note,

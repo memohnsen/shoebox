@@ -6,6 +6,10 @@ on:
   schedule:
     - cron: "17 9 * * *"
   workflow_dispatch:
+    inputs:
+      seed:
+        description: Simulation seed to run again. Empty for a new one.
+        default: ""
 permissions:
   contents: read
 concurrency:
@@ -51,7 +55,7 @@ jobs:
           bun-version: 1.4.0
       - run: bun install --frozen-lockfile
       # Every run uses a new seed, so the nightly job keeps exploring. A failure prints the command that replays it.
-      - run: bun run test:sim tests/dst/${{ matrix.suite }}.tear.ts --seed ${{ github.run_id }} --runs ${{ github.event_name == 'schedule' && 1500 || 150 }}
+      - run: bun run test:sim tests/dst/${{ matrix.suite }}.tear.ts --seed ${{ inputs.seed || github.run_id }} --runs ${{ github.event_name == 'schedule' && 1500 || 150 }}
       - if: failure()
         uses: actions/upload-artifact@v5
         with:

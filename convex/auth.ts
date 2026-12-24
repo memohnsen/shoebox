@@ -5,7 +5,7 @@ import { isoTime, now } from "./lib/dates";
 import { Caller, findCaller, openMutation, ownerMutation, ownerQuery, privateMutation, privateQuery, read, refuse, write } from "./lib/run";
 
 const MAX_FAILURES = 10;
-const WINDOW_MS = 15 * 60 * 1000;
+const LOCK_MS = 15 * 60 * 1000;
 const STALE_MS = 60 * 60 * 1000;
 
 /** Checks the owner passphrase, locking for a while after repeated misses. Gives back what was wrong, or null. */
@@ -14,15 +14,14 @@ export const checkPassphrase = Effect.fnUntraced(function* (passphrase: string) 
   if (!expected) return "OWNER_PASSPHRASE is not set on the Convex deployment.";
   const at = yield* now;
   const attempts = yield* read((ctx) => ctx.db.query("signInAttempts").first());
-  const inWindow = attempts !== null && at - attempts.windowStart < WINDOW_MS;
-  if (inWindow && attempts.failures >= MAX_FAILURES) return "Too many tries. Wait 15 minutes and try again.";
+  // The count clears only after 15 minutes without a miss, so no 15 minutes can hold more than ten.
+  const recent = attempts !== null && at - attempts.lastAt < LOCK_MS;
+  if (recent && attempts.failures >= MAX_FAILURES) return "Too many tries. Wait 15 minutes and try again.";
   if (yield* secretsMatch(passphrase.trim(), expected)) {
     if (attempts) yield* write((ctx) => ctx.db.delete(attempts._id));
     return null;
   }
-  const next = inWindow
-    ? { failures: attempts.failures + 1, windowStart: attempts.windowStart }
-    : { failures: 1, windowStart: at };
+  const next = { failures: recent ? attempts.failures + 1 : 1, lastAt: at };
   if (attempts) yield* write((ctx) => ctx.db.patch(attempts._id, next));
   else yield* write((ctx) => ctx.db.insert("signInAttempts", next));
   return "That passphrase is not right.";
