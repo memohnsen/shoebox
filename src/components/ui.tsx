@@ -13,7 +13,7 @@ import {
   View,
   type ViewStyle,
 } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context";
 import { type, useTheme, WIDE } from "../lib/theme";
 import { start, type Task } from "../lib/effect";
 
@@ -48,6 +48,9 @@ export function useGutters(edges: "both" | "left" | "right" = "both") {
     paddingRight: 16 + (edges === "left" ? 0 : insets.right),
   };
 }
+
+/** Unfolded, a form is a centred sheet that the status bar does not reach, so it measures its own insets. */
+export const FormSheet = ({ children }: { children: ReactNode }) => <SafeAreaProvider>{children}</SafeAreaProvider>;
 
 export const useWide = () => useWindowDimensions().width >= WIDE;
 

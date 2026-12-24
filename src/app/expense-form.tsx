@@ -5,7 +5,7 @@ import { useState } from "react";
 import { ScrollView, View } from "react-native";
 import { api } from "../../convex/_generated/api";
 import type { Id } from "../../convex/_generated/dataModel";
-import { Button, Chips, Field, Loading, Rule, Sheet, T, useGutters } from "../components/ui";
+import { Button, Chips, Field, FormSheet, Loading, Rule, Sheet, T, useGutters } from "../components/ui";
 import { orAlert, problem } from "../lib/effect";
 import { parseAmount, today, toDate, toDay } from "../lib/format";
 import { useOwnerMutation, useOwnerQuery, useSession } from "../lib/session";
@@ -19,17 +19,19 @@ export default function ExpenseForm() {
   const existing = useOwnerQuery(api.expenses.get, id ? { id } : "skip");
   if (id && !existing) return <Loading />;
   return (
-    <Form
-      id={id}
-      initial={{
-        merchant: existing?.merchant ?? "",
-        date: existing?.date ?? today(),
-        total: existing?.total?.toFixed(2) ?? "",
-        category: existing?.category ?? null,
-        paymentMethod: existing?.paymentMethod ?? "",
-        notes: existing?.notes ?? "",
-      }}
-    />
+    <FormSheet>
+      <Form
+        id={id}
+        initial={{
+          merchant: existing?.merchant ?? "",
+          date: existing?.date ?? today(),
+          total: existing?.total?.toFixed(2) ?? "",
+          category: existing?.category ?? null,
+          paymentMethod: existing?.paymentMethod ?? "",
+          notes: existing?.notes ?? "",
+        }}
+      />
+    </FormSheet>
   );
 }
 

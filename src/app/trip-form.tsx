@@ -5,7 +5,7 @@ import { useState } from "react";
 import { ScrollView, Switch, View } from "react-native";
 import { api } from "../../convex/_generated/api";
 import type { Id } from "../../convex/_generated/dataModel";
-import { Button, Chips, Field, Loading, Rule, Sheet, T, useGutters } from "../components/ui";
+import { Button, Chips, Field, FormSheet, Loading, Rule, Sheet, T, useGutters } from "../components/ui";
 import { orAlert, problem } from "../lib/effect";
 import { parseAmount, today, toDate, toDay } from "../lib/format";
 import { useOwnerAction, useOwnerQuery } from "../lib/session";
@@ -19,17 +19,19 @@ export default function TripForm() {
   const trip = useOwnerQuery(api.trips.get, id ? { id } : "skip");
   if (id && !trip) return <Loading />;
   return (
-    <Form
-      id={id}
-      initial={{
-        purpose: trip?.purpose ?? "",
-        date: trip?.date ?? today(),
-        stops: trip?.stops.map((s) => s.label ?? s.address) ?? ["", ""],
-        roundTrip: trip?.roundTrip ?? true,
-        miles: trip?.milesSource === "manual" ? String(trip.miles) : "",
-        kind: trip?.kind ?? "business",
-      }}
-    />
+    <FormSheet>
+      <Form
+        id={id}
+        initial={{
+          purpose: trip?.purpose ?? "",
+          date: trip?.date ?? today(),
+          stops: trip?.stops.map((s) => s.label ?? s.address) ?? ["", ""],
+          roundTrip: trip?.roundTrip ?? true,
+          miles: trip?.milesSource === "manual" ? String(trip.miles) : "",
+          kind: trip?.kind ?? "business",
+        }}
+      />
+    </FormSheet>
   );
 }
 

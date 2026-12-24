@@ -34,7 +34,8 @@ export default function Overview() {
         {!s ? (
           <Loading />
         ) : (
-          <View style={{ flexDirection: wide ? "row" : "column", gap: 28, alignItems: wide ? "flex-start" : "stretch" }}>
+          // Unfolding the phone leaves stale column widths behind, so lay this out afresh.
+          <View key={wide ? "wide" : "narrow"} style={{ flexDirection: wide ? "row" : "column", gap: 28, alignItems: wide ? "flex-start" : "stretch" }}>
             <View style={wide ? { flex: 1 } : undefined}>
               <CopyStack
                 canary={{
