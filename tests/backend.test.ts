@@ -51,6 +51,13 @@ it.live("every public function refuses a bad token", () => Effect.gen(function* 
   expect(yield* refusal(t.action(api.files.addFromUrl, { token: "nope", url: "https://x.test" }))).toMatch(/Not signed in/);
 }));
 
+it.live("adding the missing total clears the note that asks for it", () => Effect.gen(function* () {
+  const { t, token } = yield* setup;
+  const [draft] = yield* t.mutation(api.expenses.create, { token, expenses: [{ merchant: "Shop", date: "2026-12-01" }] });
+  expect(draft).toMatchObject({ status: "needs_review", reviewReason: "The total is missing." });
+  expect(yield* t.mutation(api.expenses.update, { token, id: draft.id, total: 12.34 })).toMatchObject({ total: 12.34, reviewReason: null });
+}));
+
 it.live("spreading guesses out does not get more than ten into 15 minutes", () => Effect.gen(function* () {
   const { t } = yield* setup;
   const minute = 60_000;

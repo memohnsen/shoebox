@@ -9,6 +9,8 @@ import { optionalCents, toCents, toDollars } from "./lib/money";
 import { Caller, ownerMutation, ownerQuery, read, refuse, write } from "./lib/run";
 import { expenseStatus, source } from "./schema";
 
+const NO_TOTAL = "The total is missing.";
+
 /** Convex reads at most 32,000 rows per call. Stopping short of that must be said, never silent. */
 export const MAX_ROWS = 15_000;
 export const TOO_MANY = "That is too many records to total at once. Pick a shorter date range.";
@@ -116,7 +118,7 @@ export const insertExpense = Effect.fnUntraced(function* (
     fileIds: yield* parseFileIds(fields.fileIds ?? []),
     status,
     reviewReason:
-      status === "needs_review" ? (fields.reviewReason ?? (missingTotal ? "The total is missing." : undefined)) : undefined,
+      status === "needs_review" ? (fields.reviewReason ?? (missingTotal ? NO_TOTAL : undefined)) : undefined,
     ...origin,
   } as const;
   return yield* find(yield* write((ctx) => ctx.db.insert("expenses", row)));
@@ -223,7 +225,10 @@ export const update = ownerMutation({
     const patch: Partial<Doc<"expenses">> = {};
     if (args.merchant !== undefined) patch.merchant = args.merchant.trim() || (yield* refuse("An expense needs a merchant."));
     if (args.date !== undefined) patch.date = yield* parseDate(args.date);
-    if (args.total !== undefined) patch.totalCents = yield* toCents(args.total, "total");
+    if (args.total !== undefined) {
+      patch.totalCents = yield* toCents(args.total, "total");
+      if (e.reviewReason === NO_TOTAL) patch.reviewReason = undefined;
+    }
     if (args.tax !== undefined) patch.taxCents = yield* optionalCents(args.tax, "tax");
     if (args.tip !== undefined) patch.tipCents = yield* optionalCents(args.tip, "tip");
     if (args.originalCurrency !== undefined) patch.originalCurrency = args.originalCurrency?.trim().toUpperCase() || undefined;
