@@ -2,11 +2,12 @@ import * as Effect from "effect/Effect";
 import * as Clipboard from "expo-clipboard";
 import { Stack } from "expo-router";
 import { useState } from "react";
-import { Alert, ScrollView, Share, View } from "react-native";
+import { Alert, ScrollView, View } from "react-native";
 import { api } from "../../../../convex/_generated/api";
-import { Button, Line, Rule, Sheet, T, useGutters } from "../../../components/ui";
+import { Button, Chips, Line, Rule, Sheet, T, useGutters } from "../../../components/ui";
 import { attempt, orAlert, problem, start } from "../../../lib/effect";
 import { shortDate, toDay, today } from "../../../lib/format";
+import { shareFile } from "../../../lib/share";
 import { SITE_URL, useOwnerAction, useOwnerMutation, useOwnerQuery, useSession } from "../../../lib/session";
 import { useTheme } from "../../../lib/theme";
 
@@ -64,12 +65,13 @@ export default function Settings() {
   const exportCsv = useOwnerAction(api.reports.exportCsv);
   const checkRates = useOwnerAction(api.rates.checkNow);
   const revoke = useOwnerMutation(api.auth.revokeKey);
-  const year = today().slice(0, 4);
+  const thisYear = Number(today().slice(0, 4));
+  const [year, setYear] = useState(String(thisYear));
 
   const orSay = orAlert("That did not work");
   const share = (kind: "expenses" | "mileage") =>
     exportCsv({ kind, from: `${year}-01-01`, to: `${year}-12-31` }).pipe(
-      Effect.flatMap(({ url }) => (url ? attempt(() => Share.share({ url })) : problem("The file could not be shared. Try again."))),
+      Effect.flatMap(({ url }) => (url ? shareFile(url, `Shoebox ${kind} ${year}.csv`) : problem("The file could not be shared. Try again."))),
       orSay,
       start,
     );
@@ -124,11 +126,14 @@ export default function Settings() {
             />
           </Section>
 
-          <Section title={`Export ${year}`} note="Spreadsheet files for your tax preparer. Shared links stop working after 24 hours.">
-            <Line label="Expenses" icon="square.and.arrow.up" onPress={() => share("expenses")} />
-            <Rule />
-            <Line label="Mileage log" icon="square.and.arrow.up" onPress={() => share("mileage")} />
-          </Section>
+          <View style={{ gap: 12 }}>
+            <Section title="Export" note={`Spreadsheet files of everything in ${year}, for your tax preparer.`}>
+              <Line label="Expenses" icon="square.and.arrow.up" onPress={() => share("expenses")} />
+              <Rule />
+              <Line label="Mileage log" icon="square.and.arrow.up" onPress={() => share("mileage")} />
+            </Section>
+            <Chips options={[thisYear, thisYear - 1].map((y) => ({ value: String(y), label: String(y) }))} value={year} onChange={setYear} />
+          </View>
 
           <Section title="Who has access" note="Removing one cuts it off right away.">
             {keys?.map((k, i) => (

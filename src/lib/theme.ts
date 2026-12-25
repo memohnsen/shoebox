@@ -13,6 +13,7 @@ const light = {
   pink: "#F7B3C5",
   onCopy: "#1B2A6B",
   alert: "#B3123F",
+  save: "#1B2A6B",
 };
 const dark: typeof light = {
   desk: "#0E1533",
@@ -25,6 +26,7 @@ const dark: typeof light = {
   pink: "#EFA0B6",
   onCopy: "#141E4D",
   alert: "#FF8FA8",
+  save: "#4A5FC1",
 };
 
 export type Theme = typeof light;

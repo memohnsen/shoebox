@@ -74,7 +74,7 @@ function Form({ id, initial }: { id?: Id<"expenses">; initial: Draft }) {
         <Stack.Toolbar.Button icon="xmark" accessibilityLabel="Close" onPress={() => router.back()} />
       </Stack.Toolbar>
       <Stack.Toolbar placement="right">
-        <Stack.Toolbar.Button icon="checkmark" variant="done" accessibilityLabel="Save expense" disabled={saving} onPress={() => run(save)} />
+        <Stack.Toolbar.Button icon="checkmark" variant="done" tintColor={theme.save} accessibilityLabel="Save expense" disabled={saving} onPress={() => run(save)} />
       </Stack.Toolbar>
       <ScrollView
         style={{ backgroundColor: theme.desk }}
