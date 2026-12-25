@@ -83,3 +83,10 @@ Set `EXPO_PUBLIC_CONVEX_URL` and `EXPO_PUBLIC_CONVEX_SITE_URL` in the EAS `produ
 ```sh
 eas build --platform ios --profile production --auto-submit
 ```
+
+TestFlight builds stop after 90 days. To install straight on your own phone for up to a year instead, register it once and build the `phone` profile:
+
+```sh
+eas device:create
+eas build --platform ios --profile phone
+```

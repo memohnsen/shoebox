@@ -11,6 +11,10 @@
         "image": "latest"
       },
       "environment": "production"
+    },
+    "phone": {
+      "extends": "production",
+      "distribution": "internal"
     }
   },
   "submit": {
